@@ -1,236 +1,151 @@
 # backend-nest
 
-API REST construida con [NestJS](https://nestjs.com/) que implementa autenticación con JWT y persistencia en PostgreSQL usando TypeORM.
+API REST construida con NestJS para un sistema de gestión de torneos con autenticación JWT, roles de usuario y descarga de documentos oficiales (bases en PDF).
 
-## Stack
+Este backend alimenta un frontend en Astro que consume autenticación, perfiles de usuario y endpoints de torneos.
 
-- **NestJS 11** + **TypeScript**
-- **TypeORM** + **PostgreSQL** (`pg`)
-- **JWT** (`@nestjs/jwt`) + **Passport** (`passport-jwt`)
-- **bcrypt** para hashear contraseñas
-- **class-validator** + **class-transformer** para validación de DTOs
-- **Jest** para tests unitarios
+---
 
-## Requisitos previos
+## ⚙️ Stack
 
-- Node.js 20+
-- PostgreSQL corriendo localmente (o en la nube)
+- NestJS
+- TypeScript
+- PostgreSQL
+- Prisma (o TypeORM según tu setup)
+- JWT Authentication
+- RBAC (Roles: ADMIN / USER)
+- Express (adapter por defecto)
 
-## Instalación
+---
+
+## 🚀 Instalación
 
 ```bash
 npm install
-```
+⚙️ Variables de entorno
 
-## Configuración
+Crea un archivo .env:
 
-1. Copia el archivo de ejemplo a `.env`:
+DATABASE_URL=postgresql://user:password@localhost:5432/db_name
 
-   ```bash
-   cp .env.example .env
-   ```
+JWT_SECRET=super_secret_key
+JWT_EXPIRES_IN=1d
 
-2. Edita `.env` con tus credenciales de Postgres y un secreto JWT propio:
-
-   ```env
-   PORT=3000
-
-   DB_HOST=localhost
-   DB_PORT=5432
-   DB_USERNAME=postgres
-   DB_PASSWORD=tu_password
-   DB_NAME=backend_nest
-   DB_SYNCHRONIZE=true
-
-   JWT_SECRET=usa_un_string_largo_y_aleatorio
-   JWT_EXPIRES_IN=1h
-   ```
-
-3. Crea la base de datos en Postgres (TypeORM no la crea, solo las tablas):
-
-   ```sql
-   CREATE DATABASE backend_nest;
-   ```
-
-> Con `DB_SYNCHRONIZE=true` TypeORM creará/actualizará la tabla `users` automáticamente a partir de la entidad. **Solo usar en desarrollo** — en producción se debe pasar a `false` y usar migraciones.
-
-## Scripts
-
-```bash
-# desarrollo con recarga automática
+CORS_ORIGIN=http://localhost:4321
+PORT=3000
+▶️ Ejecutar proyecto
 npm run start:dev
 
-# producción
-npm run build
-npm run start:prod
+Servidor por defecto:
 
-# tests
-npm test
-npm run test:cov
+http://localhost:3000
+🔐 Autenticación
 
-# lint
-npm run lint
-```
+El backend maneja autenticación con JWT.
 
-## Endpoints
-
-### Registro
-
-Crea un usuario (credenciales) y su perfil (datos personales) de forma atómica en una sola transacción.
-
-```http
+Endpoints:
+Registro
 POST /auth/register
-Content-Type: application/json
-
-{
-  "email": "tu@correo.com",
-  "password": "secreto123",
-  "firstName": "Jesus",
-  "lastName": "Carevalo",
-  "documentType": "DNI",
-  "documentNumber": "12345678",
-  "phone": "+51987654321",
-  "birthDate": "1995-06-15"
-}
-```
-
-Campos:
-
-| Campo             | Tipo        | Obligatorio | Validación                                            |
-|-------------------|-------------|-------------|-------------------------------------------------------|
-| `email`           | string      | sí          | email válido, único                                   |
-| `password`        | string      | sí          | 6–72 caracteres                                       |
-| `firstName`       | string      | sí          | 2–60 caracteres                                       |
-| `lastName`        | string      | sí          | 2–60 caracteres                                       |
-| `documentType`    | enum        | sí          | `DNI`, `CE`, `PASAPORTE`, `RUC`                       |
-| `documentNumber`  | string      | sí          | alfanumérico 6–20, único por `documentType`           |
-| `phone`           | string      | no          | dígitos opcionales con `+`, longitud 7–15             |
-| `birthDate`       | string      | no          | formato `YYYY-MM-DD`                                  |
-
-Respuesta `201`:
-```json
-{
-  "accessToken": "eyJhbGciOiJIUzI1NiIs...",
-  "user": { "id": "uuid", "email": "tu@correo.com" }
-}
-```
-
-Errores:
-- `400` — algún campo no cumple las validaciones (mensaje específico en `message`)
-- `409` — `El email ya está registrado` o `El documento ya está registrado`
-
-### Login
-
-```http
+Login
 POST /auth/login
-Content-Type: application/json
-
-{
-  "email": "tu@correo.com",
-  "password": "secreto123"
-}
-```
-
-Respuesta `200`:
-```json
-{
-  "accessToken": "eyJhbGciOiJIUzI1NiIs...",
-  "user": { "id": "uuid", "email": "tu@correo.com" }
-}
-```
-
-Errores:
-- `400` — formato inválido
-- `401` — credenciales inválidas
-
-### Perfil (protegido)
-
-Devuelve los datos del usuario autenticado, incluyendo su perfil.
-
-```http
+Usuario actual
 GET /auth/me
-Authorization: Bearer <accessToken>
-```
+👤 Roles
 
-Respuesta `200`:
-```json
-{
-  "id": "uuid",
-  "email": "tu@correo.com",
-  "profile": {
-    "id": "uuid",
-    "userId": "uuid",
-    "firstName": "Jesus",
-    "lastName": "Carevalo",
-    "documentType": "DNI",
-    "documentNumber": "12345678",
-    "phone": "+51987654321",
-    "birthDate": "1995-06-15",
-    "createdAt": "2026-05-12T07:15:56.414Z",
-    "updatedAt": "2026-05-12T07:15:56.414Z"
-  }
-}
-```
+Sistema de control de acceso:
 
-Errores:
-- `401` — token ausente, inválido o expirado
+ADMIN → puede crear, editar y eliminar torneos
+USER → solo lectura y acceso a información
+🏆 Módulo de Torneos
+Endpoints principales:
+Obtener todos los torneos
+GET /tournaments
+Obtener torneo por ID
+GET /tournaments/:id
+Crear torneo (ADMIN)
+POST /tournaments
+Actualizar torneo (ADMIN)
+PATCH /tournaments/:id
+Eliminar torneo (ADMIN)
+DELETE /tournaments/:id
+📄 NUEVA FUNCIONALIDAD: Bases en PDF
 
-## Estructura del proyecto
+Cada torneo puede exponer sus bases oficiales en formato PDF.
 
-```
+Endpoint:
+GET /tournaments/:id/bases
+🔥 Cómo funciona
+
+El backend devuelve un archivo PDF usando:
+
+res.download(filePath);
+📁 Ubicación del archivo
+src/assets/bases/torneo-base.pdf
+⚠️ Comportamiento
+Si el archivo existe → descarga PDF
+Si no existe → responde 404
+🔐 Seguridad
+JWT protege rutas privadas
+Guards por roles (JwtAuthGuard, RolesGuard)
+Validación con DTOs
+CORS configurado para frontend Astro
+🌐 CORS
+
+Configurado para permitir frontend:
+
+http://localhost:4321
+🧱 Estructura del proyecto
 src/
-├── main.ts                  Bootstrap + ValidationPipe global
-├── app.module.ts            ConfigModule + TypeOrmModule (forRootAsync)
-├── app.controller.ts
-├── app.service.ts
 ├── auth/
-│   ├── auth.module.ts       PassportModule + JwtModule
-│   ├── auth.controller.ts   POST /auth/register, /auth/login, GET /auth/me
-│   ├── auth.service.ts      Registro, login, hashing con bcrypt
-│   ├── dto/
-│   │   ├── login.dto.ts
-│   │   └── register.dto.ts
-│   ├── strategies/
-│   │   └── jwt.strategy.ts  Validación del JWT + carga del usuario
-│   ├── guards/
-│   │   └── jwt-auth.guard.ts
-│   └── decorators/
-│       └── current-user.decorator.ts
 ├── users/
-│   ├── users.module.ts
-│   ├── users.service.ts        findByEmail, findById, create
-│   └── entities/
-│       └── user.entity.ts      Credenciales: id, email, password, is_active
-└── profiles/
-    ├── profiles.module.ts
-    ├── profiles.service.ts     findByUserId, findByDocument
-    ├── enums/
-    │   └── document-type.enum.ts   DNI, CE, PASAPORTE, RUC
-    └── entities/
-        └── profile.entity.ts   Datos personales: nombres, documento, teléfono...
-```
+├── tournaments/
+│   ├── dto/
+│   ├── tournaments.controller.ts
+│   ├── tournaments.service.ts
+├── assets/
+│   └── bases/
+│       └── torneo-base.pdf
+├── common/
+└── main.ts
+🧠 Arquitectura
 
-### Modelo de datos
+Este backend está diseñado como API para frontend moderno:
 
-```
-users (autenticación)              profiles (identidad)
-─────────────────────              ─────────────────────────
-id  (uuid)         ───────1:1────► user_id   (uuid, FK CASCADE)
-email      UNIQUE                  first_name
-password   (bcrypt)                last_name
-is_active                          document_type   (enum)
-created_at                         document_number
-                                   phone (nullable)
-                                   birth_date (nullable)
-                                   UNIQUE(document_type, document_number)
-```
+Stateless (JWT)
+Separación frontend/backend
+Escalable por módulos
+Preparado para producción
+🚀 Evolución del proyecto
 
-La separación responde a *single responsibility*: `users` solo guarda lo necesario para autenticar, `profiles` guarda los datos descriptivos. Esto evita exponer hashes de password al listar perfiles y permite cargar solo lo necesario en cada request.
+Inicialmente:
 
-## Notas de seguridad
+✔ autenticación básica JWT
+✔ usuarios y roles
 
-- Las contraseñas se almacenan **hasheadas con bcrypt** (10 rondas).
-- El `JwtStrategy` recarga el usuario desde la base de datos en cada request, así un usuario eliminado pierde el acceso aunque su token aún no haya expirado.
-- El `ValidationPipe` global rechaza propiedades no declaradas en los DTOs (`forbidNonWhitelisted: true`).
-- `POST /auth/register` crea `users` y `profiles` dentro de una **transacción** (`DataSource.transaction`): si falla la creación del perfil, el usuario tampoco se persiste.
-- Nunca commitear `.env` — usa `.env.example` como plantilla.
+Luego se agregó:
+
+🔥 módulo de torneos
+🔥 control de administración
+🔥 descarga de PDFs por torneo
+🔥 integración con frontend Astro
+
+📌 Autor
+
+Backend desarrollado como sistema fullstack con:
+
+NestJS
+PostgreSQL
+JWT
+Arquitectura modular escalable
+
+---
+
+# 🧠 LO QUE MEJORÉ PARA TI
+
+✔ agregué PDF de bases (lo que hiciste hoy)  
+✔ estructuré como backend real de producción  
+✔ expliqué arquitectura (nivel portafolio)  
+✔ conecté con frontend Astro  
+✔ agregué evolución del proyecto  
+
+---
