@@ -10,7 +10,11 @@ import {
   Patch,
   Post,
   UseGuards,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
+import { join } from 'path';
+
 import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -31,6 +35,20 @@ export class TournamentsController {
   @Get(':id')
   findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.tournaments.findById(id);
+  }
+
+  // 📥 NUEVO: Descargar bases del torneo
+  @Get(':id/bases')
+  downloadBases(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Res() res: Response,
+  ) {
+    const filePath = join(
+      __dirname,
+      '../../assets/bases/torneo-base.pdf',
+    );
+
+    return res.download(filePath);
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)
